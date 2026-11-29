@@ -4,26 +4,30 @@ export default {
   theme: {
     extend: {
       colors: {
-        ink: "#050505",
-        ink2: "#0A0A0A",
-        burgundy: "#160509",
-        deep: "#57000D",
-        crimson: "#8B0015",
-        silver: "#C0C0C0",
-        bone: "#F5F5F5",
+        ink: "rgb(var(--ink-rgb) / <alpha-value>)",
+        ink2: "rgb(var(--surface-rgb) / <alpha-value>)",
+        burgundy: "rgb(var(--burgundy-rgb) / <alpha-value>)",
+        deep: "rgb(var(--accent-deep-rgb) / <alpha-value>)",
+        crimson: "rgb(var(--accent-rgb) / <alpha-value>)",
+        silver: "rgb(var(--muted-rgb) / <alpha-value>)",
+        bone: "rgb(var(--text-rgb) / <alpha-value>)",
       },
       fontFamily: {
-        display: ['"Archivo Black"', "Impact", "sans-serif"],
-        sans: ["Inter", "system-ui", "sans-serif"],
-        mono: ['"JetBrains Mono"', "ui-monospace", "monospace"],
+        display: ["var(--font-primary)"],
+        brand: ["var(--font-brand)"],
+        sans: ["var(--font-primary)"],
+        mono: ["var(--font-primary)"],
       },
       letterSpacing: {
-        tighter2: "-0.055em",
-        wide2: "0.28em",
+        tighter2: "-0.045em",
+        wide2: "0.24em",
       },
       transitionTimingFunction: {
-        spring: "cubic-bezier(0.22, 1.4, 0.36, 1)",
+        spring: "cubic-bezier(0.22, 1.35, 0.36, 1)",
         glide: "cubic-bezier(0.16, 1, 0.3, 1)",
+      },
+      maxWidth: {
+        reading: "64ch",
       },
     },
   },

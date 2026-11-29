@@ -1,4 +1,12 @@
-import { buildCloud, loadImage, type Cloud, type PortraitEngine } from "./ParticlePortrait";
+import {
+  buildCloud,
+  loadImage,
+  DARK_PALETTE,
+  LIGHT_PALETTE,
+  type Cloud,
+  type EngineTheme,
+  type PortraitEngine,
+} from "./ParticlePortrait";
 
 type Opts = {
   container: HTMLElement;
@@ -38,13 +46,21 @@ const COLOR_COUNT = 4;
 // additively over the aura and the page without lifting a visible rectangle.
 const CLEAR32 = 0;
 
-// #F5F5F5, #C0C0C0, #8B0015, #57000D — the four particle inks of the palette
-const RGB: [number, number, number][] = [
+// The four particle inks, per theme.
+const RGB_DARK: [number, number, number][] = [
   [245, 245, 245],
   [192, 192, 192],
   [139, 0, 21],
   [87, 0, 13],
 ];
+// deep blue / cool grey inks for light mode
+const RGB_LIGHT: [number, number, number][] = [
+  [26, 46, 74],
+  [67, 84, 107],
+  [36, 75, 120],
+  [20, 42, 70],
+];
+let RGB: [number, number, number][] = RGB_DARK;
 
 const ALPHA_AT = (ai: number) => 0.1 + (0.9 * ai) / (ALPHA_LV - 1);
 
@@ -136,6 +152,8 @@ export class ParticlePortrait2D implements PortraitEngine {
   private active = 0;
   private activeTarget = 0;
   private hasRevealed = false;
+  private theme: EngineTheme;
+  private maskImg?: HTMLImageElement;
   private onFirstReveal?: () => void;
   private io?: IntersectionObserver;
   private ro?: ResizeObserver;
@@ -146,6 +164,7 @@ export class ParticlePortrait2D implements PortraitEngine {
     this.opts = opts;
     this.container = opts.container;
     this.reduced = !!opts.reducedMotion;
+    this.theme = (opts as any).theme ?? "dark";
     this.canvas = document.createElement("canvas");
     this.canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
     this.container.appendChild(this.canvas);
@@ -259,6 +278,15 @@ export class ParticlePortrait2D implements PortraitEngine {
     this.onFirstReveal = cb;
   }
 
+  setTheme(theme: EngineTheme) {
+    if (theme === this.theme) return;
+    this.theme = theme;
+    RGB = theme === "light" ? RGB_LIGHT : RGB_DARK;
+    this.buildAtlas();
+    if (this.maskImg) this.buildAura(this.maskImg);
+    this.draw();
+  }
+
   setAnchor(x: number, y: number) {
     if (x === this.anchor.x && y === this.anchor.y) return;
     this.anchor = { x, y };
@@ -282,6 +310,7 @@ export class ParticlePortrait2D implements PortraitEngine {
     ]);
     if (this.disposed) return;
     this.photo = photo;
+    this.maskImg = mask;
     this.buildAura(mask);
 
     const budget = Math.min((this.opts.density ?? 6000) * 0.2, 11000);
@@ -334,9 +363,15 @@ export class ParticlePortrait2D implements PortraitEngine {
     c.drawImage(mask, 0, 0, w, h);
     c.globalCompositeOperation = "source-in";
     const grd = c.createLinearGradient(0, 0, 0, h);
-    grd.addColorStop(0, "rgba(26, 4, 9, 0.92)");
-    grd.addColorStop(0.55, "rgba(58, 6, 15, 0.95)");
-    grd.addColorStop(1, "rgba(96, 8, 22, 0.95)");
+    if (this.theme === "light") {
+      grd.addColorStop(0, "rgba(196, 208, 222, 0.95)");
+      grd.addColorStop(0.55, "rgba(178, 194, 212, 0.97)");
+      grd.addColorStop(1, "rgba(150, 172, 196, 0.97)");
+    } else {
+      grd.addColorStop(0, "rgba(26, 4, 9, 0.92)");
+      grd.addColorStop(0.55, "rgba(58, 6, 15, 0.95)");
+      grd.addColorStop(1, "rgba(96, 8, 22, 0.95)");
+    }
     c.fillStyle = grd;
     c.fillRect(0, 0, w, h);
 
@@ -598,7 +633,7 @@ export class ParticlePortrait2D implements PortraitEngine {
     const dCount = SIZE_LV - 1;
     const dSpan = SIZE_MAX - SIZE_MIN;
 
-    ctx.globalCompositeOperation = "lighter";
+    ctx.globalCompositeOperation = this.theme === "light" ? "source-over" : "lighter";
     ctx.globalAlpha = 0.25 + 0.75 * form;
 
     for (let i = 0; i < n; i++) {
@@ -802,7 +837,7 @@ export class ParticlePortrait2D implements PortraitEngine {
     if (revealOn) this.paintReveal(ctx);
     // additive composite of just the painted box: the buffer's near-black base
     // adds ~nothing, so the page background and glow behind the stage stay visible
-    ctx.globalCompositeOperation = "lighter";
+    ctx.globalCompositeOperation = this.theme === "light" ? "source-over" : "lighter";
     ctx.globalAlpha = 0.25 + 0.75 * form;
     ctx.drawImage(off, dx0, dy0, this.dirty.w, this.dirty.h, dx0, dy0, this.dirty.w, this.dirty.h);
     ctx.globalAlpha = 1;

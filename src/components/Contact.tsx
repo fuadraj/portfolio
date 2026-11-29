@@ -1,17 +1,24 @@
 import React, { useState } from "react";
-import { person } from "../data/content";
+import { useI18n } from "../i18n";
 import { Index } from "./Bits";
-import Button, { ArrowIcon, DownArrow } from "./Button";
+import Button, { DownArrow } from "./Button";
+import { TechIcon } from "./TechIcon";
 
-function CopyField({
-  label,
-  value,
-  href,
-}: {
-  label: string;
-  value: string;
-  href: string;
-}) {
+const MailIcon = () => (
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <rect x="2.75" y="5" width="18.5" height="14" rx="2.5" stroke="currentColor" strokeWidth="1.6" />
+    <path d="m4 7.5 8 5.5 8-5.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+const LinkedInIcon = () => (
+  <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+    <path fill="currentColor" d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9h4v12H3V9Zm7 0h3.8v1.7h.05c.53-1 1.83-2.05 3.77-2.05C21.6 8.65 23 10.9 23 14.5V21h-4v-5.8c0-1.4-.03-3.2-1.95-3.2-1.95 0-2.25 1.52-2.25 3.1V21h-4V9Z" />
+  </svg>
+);
+
+function CopyField({ label, value, href }: { label: string; value: string; href: string }) {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
 
   const copy = async (e: React.MouseEvent) => {
@@ -26,27 +33,25 @@ function CopyField({
   };
 
   return (
-    <div className="glass group relative flex items-center justify-between gap-4 overflow-hidden rounded-[18px] px-5 py-4">
+    <div className="group flex items-center justify-between gap-4 border-b border-bone/10 py-3.5">
       <div className="min-w-0">
         <p className="mono-label">{label}</p>
-        <a
-          href={href}
-          className="mt-1 block truncate text-[0.86rem] text-bone/90 transition-colors hover:text-white"
-        >
+        <a href={href} className="mt-1 block truncate text-[0.86rem] text-bone transition-colors hover:text-crimson">
           {value}
         </a>
       </div>
       <button
         onClick={copy}
-        className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/5 text-silver/70 transition-all duration-300 hover:border-crimson/50 hover:text-white active:scale-90"
-        aria-label={`Copy ${label}`}
+        className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-bone/12 text-silver/70 transition-all duration-300 hover:border-crimson/50 hover:text-bone active:scale-90"
+        aria-label={`${t.ui.copy} ${label}`}
+        title={copied ? t.ui.copied : t.ui.copy}
       >
         {copied ? (
-          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-            <path d="M2 7.5L5.2 10.7L12 3.5" stroke="#8B0015" strokeWidth="1.8" strokeLinecap="square" />
+          <svg width="12" height="12" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+            <path d="M2 7.5L5.2 10.7L12 3.5" stroke="rgb(var(--accent-rgb))" strokeWidth="1.8" strokeLinecap="square" />
           </svg>
         ) : (
-          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+          <svg width="12" height="12" viewBox="0 0 14 14" fill="none" aria-hidden="true">
             <rect x="4.5" y="4.5" width="8" height="8" rx="1.4" stroke="currentColor" strokeWidth="1.2" />
             <path d="M9.5 4.5V2.9A1.4 1.4 0 0 0 8.1 1.5H2.9A1.4 1.4 0 0 0 1.5 2.9v5.2a1.4 1.4 0 0 0 1.4 1.4h1.6" stroke="currentColor" strokeWidth="1.2" />
           </svg>
@@ -57,113 +62,109 @@ function CopyField({
 }
 
 export default function Contact() {
+  const { t } = useI18n();
+
   return (
-    <section id="contact" className="relative overflow-hidden pb-14 pt-24 md:pt-36">
+    <section id="contact" className="relative overflow-hidden pb-12 pt-20 md:pt-28">
       <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[70vh]"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[60vh]"
         style={{
           background:
-            "radial-gradient(60% 60% at 40% 100%, rgba(139,0,21,0.30), transparent 70%), radial-gradient(44% 44% at 82% 88%, rgba(87,0,13,0.34), transparent 72%)",
+            "radial-gradient(56% 56% at 38% 100%, rgb(var(--accent-rgb) / 0.14), transparent 72%)",
         }}
       />
 
       <div className="shell relative">
         <div data-reveal>
-          <Index n="07" label="Contact" />
+          <Index n={t.nav[6].n} label={t.contact.index} />
         </div>
 
-        <div className="mt-10 grid gap-14 lg:grid-cols-[1.15fr_0.85fr] lg:gap-20">
+        <div className="mt-10 grid gap-12 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16">
           <div>
             <h2
               data-reveal
-              className="font-display text-[clamp(2rem,5.4vw,4.2rem)] leading-[1.0] tracking-[-0.03em] text-bone"
+              className="brand-face font-brand text-[clamp(1.9rem,4.6vw,3.5rem)] leading-[1.1] tracking-[-0.02em] text-bone"
             >
-              Let's create
+              {t.contact.titleA}
               <br />
-              something{" "}
+              {t.contact.titleB}{" "}
               <span className="chrome-glow inline-block">
-                <span className="chrome-plate inline-block" data-text="extraordinary">
-                  <span className="chrome">extraordinary</span>
+                <span className="chrome-plate inline-block" data-text={t.contact.titleChrome}>
+                  <span className="chrome chrome-soft">{t.contact.titleChrome}</span>
                 </span>
               </span>
               <span className="text-crimson">.</span>
             </h2>
 
-            <p data-reveal className="mt-7 max-w-[46ch] text-[0.95rem] leading-[1.8] text-silver/60">
-              Open to internships, freelance builds and collaborations in full-stack development,
-              interface design or anything that needs a cinematic finish. The fastest way in is
-              email — I read everything.
+            <p data-reveal className="mt-6 max-w-[48ch] text-[0.94rem] leading-[1.85] text-silver/85">
+              {t.contact.body}
             </p>
 
-            <div data-reveal className="mt-9 flex flex-wrap gap-3">
-              <Button href={`mailto:${person.email}`} variant="primary" icon={<ArrowIcon />}>
-                Email me
+            <div data-reveal className="mt-8 flex flex-wrap items-center gap-2.5">
+              <Button href={`mailto:${t.person.email}`} variant="primary" icon={<MailIcon />}>
+                {t.ui.emailMe}
               </Button>
-              <Button href={person.github} newTab icon={<ArrowIcon />}>
+              <Button href={t.person.github} newTab icon={<TechIcon name="github" className="!h-[18px] !w-[18px]" />}>
                 GitHub
               </Button>
-              <Button href={person.linkedin} newTab icon={<ArrowIcon />}>
+              <Button href={t.person.linkedin} newTab icon={<LinkedInIcon />}>
                 LinkedIn
               </Button>
               <Button href="./Fuad-Raj-CV.pdf" newTab variant="ghost" icon={<DownArrow />}>
-                Download CV
+                {t.ui.downloadCv}
               </Button>
             </div>
           </div>
 
-          <div className="flex flex-col gap-3">
-            <div data-reveal>
-              <CopyField label="Email" value={person.email} href={`mailto:${person.email}`} />
-            </div>
-            <div data-reveal style={{ transitionDelay: "40ms" }}>
-              <CopyField label="Phone" value={person.phone} href={`tel:${person.phoneHref}`} />
-            </div>
-            <div data-reveal style={{ transitionDelay: "80ms" }}>
-              <CopyField label="LinkedIn" value="in/fuad-raj-a3b7aa407" href={person.linkedin} />
-            </div>
-            <div data-reveal style={{ transitionDelay: "120ms" }}>
-              <CopyField label="GitHub" value="github.com/fuadraj" href={person.github} />
-            </div>
-            <div data-reveal className="glass glass-panel rounded-[18px] px-5 py-4" style={{ transitionDelay: "160ms" }}>
-              <p className="mono-label">Location</p>
-              <p className="mt-1 text-[0.86rem] text-bone/90">{person.location}</p>
-              <p className="mt-1 font-mono text-[0.58rem] uppercase tracking-[0.18em] text-silver/35">
-                UTC+06 · available worldwide
-              </p>
+          <div>
+            <div className="border-t border-bone/12 pt-2">
+              <CopyField label={t.contact.fields.email} value={t.person.email} href={`mailto:${t.person.email}`} />
+              <CopyField label={t.contact.fields.phone} value={t.person.phone} href={`tel:${t.person.phone}`} />
+              <CopyField
+                label={t.contact.fields.linkedin}
+                value="in/fuad-raj-a3b7aa407"
+                href={t.person.linkedin}
+              />
+              <CopyField label={t.contact.fields.github} value="github.com/fuadraj" href={t.person.github} />
+              <div className="border-b border-bone/10 py-3.5">
+                <p className="mono-label">{t.contact.fields.location}</p>
+                <p className="mt-1 text-[0.86rem] text-bone">{t.person.location}</p>
+                <p className="mt-0.5 text-[0.82rem] text-silver/55">
+                  {t.contact.locationNote}
+                </p>
+              </div>
             </div>
           </div>
         </div>
 
-        {/* footer */}
-        <footer className="mt-24 border-t border-white/8 pt-8 md:mt-32">
-          <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
-            <div className="flex items-center gap-4">
-              <span className="font-display text-[0.95rem] tracking-tight text-bone/85">
-                {person.name}
+        <footer className="mt-20 border-t border-bone/10 pt-7 md:mt-24">
+          <div className="flex flex-col items-start justify-between gap-5 md:flex-row md:items-center">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-[1rem] font-semibold tracking-tight text-bone">
+                {t.person.name}
               </span>
-              <span className="h-3 w-px bg-white/15" />
-              <span className="font-mono text-[0.56rem] uppercase tracking-[0.2em] text-silver/40">
-                {person.identity}
+              <span className="hidden h-3 w-px bg-bone/15 md:block" />
+              <span className="text-[0.86rem] text-silver">
+                {t.contact.footerIdentity}
               </span>
             </div>
 
-            <div className="flex items-center gap-6">
-              <span className="font-mono text-[0.56rem] uppercase tracking-[0.2em] text-silver/30">
-                © 2026 — All rights reserved
+            <div className="flex items-center gap-5">
+              <span className="text-[0.84rem] text-silver/80">
+                © {new Date().getFullYear()} — {t.ui.rights}
               </span>
               <button
                 onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-                className="group flex items-center gap-2 font-mono text-[0.56rem] uppercase tracking-[0.2em] text-silver/50 transition-colors hover:text-bone"
+                className="group flex items-center gap-1.5 text-[0.88rem] font-medium text-silver transition-colors hover:text-bone"
               >
-                Back to top
-                <span className="transition-transform duration-500 group-hover:-translate-y-1">↑</span>
+                {t.ui.backToTop}
+                <span className="transition-transform duration-500 group-hover:-translate-y-0.5">↑</span>
               </button>
             </div>
           </div>
 
-          <p className="mt-6 max-w-[70ch] font-mono text-[0.55rem] leading-relaxed tracking-[0.08em] text-silver/20">
-            Built from scratch — React, TypeScript, GSAP ScrollTrigger and a custom WebGL particle
-            engine. The portrait is a point-cloud reconstruction of a real photograph.
+          <p className="mt-5 max-w-[74ch] text-[0.82rem] leading-relaxed text-silver/70">
+            {t.ui.footerNote}
           </p>
         </footer>
       </div>

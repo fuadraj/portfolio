@@ -77,6 +77,7 @@ const VERT = /* glsl */ `
 `;
 
 const FRAG = /* glsl */ `
+  uniform float uMode;   // 0 = dark (additive light on black), 1 = light (ink on paper)
   varying vec3  vColor;
   varying float vBright;
   varying float vAlpha;
@@ -86,14 +87,18 @@ const FRAG = /* glsl */ `
     float r2 = dot(c, c) * 4.0;
     float a  = 1.0 - smoothstep(0.45, 1.0, r2);
     float core = 1.0 - smoothstep(0.0, 0.34, r2);
-    vec3 col = vColor * (0.30 + vBright) + vec3(core * 0.30 * vBright);
-    gl_FragColor = vec4(col, a * vAlpha * 1.0);
+
+    vec3 dark  = vColor * (0.30 + vBright) + vec3(core * 0.30 * vBright);
+    vec3 light = vColor * (0.72 + vBright * 0.55) + vec3(core * 0.10);
+
+    gl_FragColor = vec4(mix(dark, light, uMode), a * vAlpha * mix(1.0, 1.0, uMode));
   }
 `;
 
 const AURA_FRAG = /* glsl */ `
   uniform sampler2D uMask;
   uniform float uOpacity;
+  uniform float uMode;
   varying vec2 vUv;
 
   void main() {
@@ -104,11 +109,21 @@ const AURA_FRAG = /* glsl */ `
     float my = texture2D(uMask, vUv + vec2(0.0, 0.005)).r - texture2D(uMask, vUv - vec2(0.0, 0.005)).r;
     float edge = clamp(length(vec2(mx, my)) * 4.0, 0.0, 1.0);
 
-    vec3 base = mix(vec3(0.085, 0.008, 0.014), vec3(0.010, 0.009, 0.013), vUv.y);
-    vec3 rim  = vec3(0.34, 0.010, 0.030);
+    vec3 darkBase  = mix(vec3(0.085, 0.008, 0.014), vec3(0.010, 0.009, 0.013), vUv.y);
+    vec3 darkRim   = vec3(0.34, 0.010, 0.030);
+    vec3 lightBase = mix(vec3(0.855, 0.885, 0.918), vec3(0.795, 0.838, 0.885), vUv.y);
+    vec3 lightRim  = vec3(0.36, 0.46, 0.58);
+
+    vec3 base = mix(darkBase, lightBase, uMode);
+    vec3 rim  = mix(darkRim, lightRim, uMode);
     vec3 col  = mix(base, rim, edge * 0.55 * (1.0 - vUv.y));
 
-    float a = m * (0.20 + 0.40 * (1.0 - vUv.y) + edge * 0.18) * uOpacity;
+    float edgeFade =
+      smoothstep(0.0, 0.09, vUv.y) * smoothstep(0.0, 0.09, 1.0 - vUv.y) *
+      smoothstep(0.0, 0.06, vUv.x) * smoothstep(0.0, 0.06, 1.0 - vUv.x);
+
+    float a = m * (0.20 + 0.40 * (1.0 - vUv.y) + edge * 0.18) * uOpacity * edgeFade;
+    a *= mix(1.0, 0.30, uMode);   // light mode: a whisper of tone, not a cut-out
     gl_FragColor = vec4(col, a);
   }
 `;
@@ -151,11 +166,14 @@ const PHOTO_FRAG = /* glsl */ `
   }
 `;
 
+export type EngineTheme = "dark" | "light";
+
 export interface PortraitEngine {
   load(): Promise<void>;
   assemble(delay?: number): void;
   setMorph(v: number): void;
   setAnchor(x: number, y: number): void;
+  setTheme(theme: EngineTheme): void;
   onRevealStart(cb: () => void): void;
   dispose(): void;
 }
@@ -163,7 +181,9 @@ export interface PortraitEngine {
 export type EngineOptions = {
   container: HTMLElement;
   photoUrl: string;
+  photoLightUrl?: string;
   maskUrl: string;
+  theme?: EngineTheme;
   /** particles to aim for on a desktop-class device */
   density?: number;
   /** 0.42 on wide viewports → portrait centre sits at that fraction of width */
@@ -193,6 +213,11 @@ export class ParticlePortrait implements PortraitEngine {
   private scene = new THREE.Scene();
   private camera: THREE.OrthographicCamera;
   private group = new THREE.Group();
+
+  private theme: EngineTheme = "dark";
+  private palette: Palette = DARK_PALETTE;
+  private texDark?: THREE.Texture;
+  private texLight?: THREE.Texture;
 
   private points!: THREE.Points;
   private pointsMat!: THREE.ShaderMaterial;
@@ -235,6 +260,8 @@ export class ParticlePortrait implements PortraitEngine {
     this.opts = opts;
     this.container = opts.container;
     this.reduced = !!opts.reducedMotion;
+    this.theme = opts.theme ?? "dark";
+    this.palette = this.theme === "light" ? LIGHT_PALETTE : DARK_PALETTE;
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: false,
@@ -282,6 +309,43 @@ export class ParticlePortrait implements PortraitEngine {
   onRevealStart(cb: () => void) {
     this.onFirstReveal = cb;
   }
+
+  /** Swap palette + reveal photograph when the interface theme changes. */
+  setTheme(theme: EngineTheme) {
+    if (theme === this.theme) return;
+    this.theme = theme;
+    this.palette = theme === "light" ? LIGHT_PALETTE : DARK_PALETTE;
+    const mode = theme === "light" ? 1 : 0;
+
+    if (this.pointsMat) {
+      this.pointsMat.uniforms.uMode.value = mode;
+      this.pointsMat.blending = theme === "light" ? THREE.NormalBlending : THREE.AdditiveBlending;
+      this.pointsMat.needsUpdate = true;
+      this.recolor();
+    }
+    if (this.auraMat) this.auraMat.uniforms.uMode.value = mode;
+    if (this.photoMat) {
+      this.photoMat.uniforms.uTex.value = theme === "light" ? this.texLight : this.texDark;
+    }
+    this.render();
+  }
+
+  private recolor() {
+    if (!this.pointsMat || !this.classIndex) return;
+    const attr = this.points.geometry.getAttribute("aColor") as THREE.BufferAttribute;
+    const arr = attr.array as Float32Array;
+    const p = this.palette;
+    const sets = [p.silver, p.white, p.accent, p.ember, p.dust];
+    for (let i = 0; i < this.classIndex.length; i++) {
+      const c = sets[this.classIndex[i]] ?? p.silver;
+      arr[i * 3] = c[0];
+      arr[i * 3 + 1] = c[1];
+      arr[i * 3 + 2] = c[2];
+    }
+    attr.needsUpdate = true;
+  }
+
+  private classIndex?: Uint8Array;
 
   /** Reposition the portrait anchor (fraction of the container) — responsive. */
   setAnchor(x: number, y: number) {
@@ -402,7 +466,7 @@ export class ParticlePortrait implements PortraitEngine {
 
     const byHeight = 2 * halfH * 0.98 * 2; // portrait height in plane units
     const byWidth = (2 * halfW * 2 * aspect) / this.photoAspect;
-    const scale = Math.min(byHeight, byWidth, 2 * 0.9);
+    const scale = Math.min(byHeight, byWidth, 2 * 0.80);
 
     const planeX = (cx / w) * 2 * aspect - aspect;
     const planeY = 1 - (cy / h) * 2;
@@ -432,8 +496,9 @@ export class ParticlePortrait implements PortraitEngine {
 
   // ---------------------------------------------------------------- build
   async load() {
-    const [photo, mask] = await Promise.all([
+    const [photo, lightPhoto, mask] = await Promise.all([
       loadImage(this.opts.photoUrl),
+      this.opts.photoLightUrl ? loadImage(this.opts.photoLightUrl).catch(() => null) : Promise.resolve(null),
       loadImage(this.opts.maskUrl),
     ]);
     if (this.disposed) return;
@@ -443,7 +508,7 @@ export class ParticlePortrait implements PortraitEngine {
     this.anchorY = this.opts.anchorY ?? 0.5;
 
     const target = this.opts.density ?? 26000;
-    const cloud = buildCloud(photo, mask, target);
+    const cloud = buildCloud(photo, mask, target, this.palette);
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(cloud.count * 3), 3));
@@ -455,6 +520,7 @@ export class ParticlePortrait implements PortraitEngine {
     geo.setAttribute("aBright", new THREE.BufferAttribute(cloud.bright, 1));
     geo.setAttribute("aSeed", new THREE.BufferAttribute(cloud.seed, 1));
     geo.setAttribute("aFade", new THREE.BufferAttribute(cloud.fade, 1));
+    this.classIndex = cloud.cls;
     geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 8);
 
     this.pointsMat = new THREE.ShaderMaterial({
@@ -471,11 +537,12 @@ export class ParticlePortrait implements PortraitEngine {
         uPush: { value: 0.17 },
         uActive: { value: 0 },
         uWander: { value: this.reduced ? 0 : 0.0022 },
+        uMode: { value: this.theme === "light" ? 1 : 0 },
       },
       transparent: true,
       depthTest: false,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      blending: this.theme === "light" ? THREE.NormalBlending : THREE.AdditiveBlending,
     });
 
     this.points = new THREE.Points(geo, this.pointsMat);
@@ -497,6 +564,7 @@ export class ParticlePortrait implements PortraitEngine {
       uniforms: {
         uMask: { value: maskTex },
         uOpacity: { value: this.reduced ? 0.9 : 0 },
+        uMode: { value: this.theme === "light" ? 1 : 0 },
       },
       transparent: true,
       depthTest: false,
@@ -508,12 +576,18 @@ export class ParticlePortrait implements PortraitEngine {
     this.group.add(this.aura);
 
     // — the photograph, revealed only through the cursor ————————
-    const tex = new THREE.Texture(photo);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.minFilter = THREE.LinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    tex.generateMipmaps = false;
-    tex.needsUpdate = true;
+    const mkTex = (img: HTMLImageElement) => {
+      const tx = new THREE.Texture(img);
+      tx.colorSpace = THREE.SRGBColorSpace;
+      tx.minFilter = THREE.LinearFilter;
+      tx.magFilter = THREE.LinearFilter;
+      tx.generateMipmaps = false;
+      tx.needsUpdate = true;
+      return tx;
+    };
+    this.texDark = mkTex(photo);
+    this.texLight = mkTex(lightPhoto ?? photo);
+    const tex = this.theme === "light" ? this.texLight : this.texDark;
 
     this.photoMat = new THREE.ShaderMaterial({
       vertexShader: PHOTO_VERT,
@@ -584,7 +658,7 @@ export class ParticlePortrait implements PortraitEngine {
     this.morph += (this.morphTarget - this.morph) * (this.reduced ? 1 : 0.07);
 
     if (this.auraMat) {
-      this.auraMat.uniforms.uOpacity.value = 0.55 * Math.min(1, f * 1.4);
+      this.auraMat.uniforms.uOpacity.value = 0.72 * Math.min(1, f * 1.4);
     }
 
     const u = this.pointsMat.uniforms;
@@ -643,6 +717,30 @@ export function loadImage(src: string): Promise<HTMLImageElement> {
 // ---------------------------------------------------------------------------
 // sampling
 // ---------------------------------------------------------------------------
+export type Palette = {
+  silver: [number, number, number];
+  white: [number, number, number];
+  accent: [number, number, number];
+  ember: [number, number, number];
+  dust: [number, number, number];
+};
+
+export const DARK_PALETTE: Palette = {
+  silver: [0.74, 0.75, 0.78],
+  white: [1.0, 0.99, 0.97],
+  accent: [0.52, 0.015, 0.05],
+  ember: [0.86, 0.05, 0.09],
+  dust: [0.30, 0.31, 0.34],
+};
+
+export const LIGHT_PALETTE: Palette = {
+  silver: [0.33, 0.40, 0.50],
+  white: [0.10, 0.19, 0.31],
+  accent: [0.14, 0.29, 0.47],
+  ember: [0.20, 0.37, 0.57],
+  dust: [0.55, 0.62, 0.71],
+};
+
 export type Cloud = {
   count: number;
   target: Float32Array;
@@ -653,11 +751,17 @@ export type Cloud = {
   bright: Float32Array;
   seed: Float32Array;
   fade: Float32Array;
+  cls: Uint8Array;
 };
 
 const SAMPLE_W = 420;
 
-export function buildCloud(photo: HTMLImageElement, mask: HTMLImageElement, count: number): Cloud {
+export function buildCloud(
+  photo: HTMLImageElement,
+  mask: HTMLImageElement,
+  count: number,
+  palette: Palette = DARK_PALETTE
+): Cloud {
   const ar = photo.naturalWidth / photo.naturalHeight;
   const sw = SAMPLE_W;
   const sh = Math.max(1, Math.round(sw / ar));
@@ -689,13 +793,13 @@ export function buildCloud(photo: HTMLImageElement, mask: HTMLImageElement, coun
   const bright = new Float32Array(count);
   const seed = new Float32Array(count);
   const fade = new Float32Array(count);
+  const cls = new Uint8Array(count);
 
-  // palette
-  const SILVER = [0.74, 0.75, 0.78];
-  const WHITE = [1.0, 0.99, 0.97];
-  const CRIMSON = [0.52, 0.015, 0.05];
-  const EMBER = [0.86, 0.05, 0.09];
-  const DUST = [0.30, 0.31, 0.34];
+  const SILVER = palette.silver;
+  const WHITE = palette.white;
+  const CRIMSON = palette.accent;
+  const EMBER = palette.ember;
+  const DUST = palette.dust;
 
   let i = 0;
   let guard = count * 60;
@@ -713,7 +817,7 @@ export function buildCloud(photo: HTMLImageElement, mask: HTMLImageElement, coun
 
     if (!dust) {
       // density: silhouette decides *where*, luminance decides *how much*
-      const w = m * (0.28 + 1.2 * Math.pow(lum, 0.8));
+      const w = m * (0.18 + 1.22 * Math.pow(lum, 1.05));
       if (w <= 0.02 || Math.random() > w / 0.92) continue;
     }
 
@@ -751,21 +855,36 @@ export function buildCloud(photo: HTMLImageElement, mask: HTMLImageElement, coun
     // colour: brightness and silhouette edge pick from the palette
     let c: number[];
     const t = Math.random();
-    if (dust) c = DUST;
-    else if (edge > 0.85 && t < 0.5) c = t < 0.3 ? EMBER : CRIMSON;
-    else if (lum > 0.7 && t < 0.32) c = WHITE;
-    else if (t < 0.075) c = CRIMSON;
-    else if (t < 0.1) c = EMBER;
-    else c = SILVER;
+    let ci = 0;
+    if (dust) {
+      c = DUST;
+      ci = 4;
+    } else if (edge > 0.85 && t < 0.5) {
+      c = t < 0.3 ? EMBER : CRIMSON;
+      ci = t < 0.3 ? 3 : 2;
+    } else if (lum > 0.7 && t < 0.32) {
+      c = WHITE;
+      ci = 1;
+    } else if (t < 0.075) {
+      c = CRIMSON;
+      ci = 2;
+    } else if (t < 0.1) {
+      c = EMBER;
+      ci = 3;
+    } else {
+      c = SILVER;
+      ci = 0;
+    }
+    cls[i] = ci;
 
     color[i * 3] = c[0];
     color[i * 3 + 1] = c[1];
     color[i * 3 + 2] = c[2];
 
-    size[i] = dust ? 0.4 + Math.random() * 0.45 : 0.5 + Math.random() * 0.75 + Math.pow(lum, 1.3) * 1.1;
+    size[i] = dust ? 0.35 + Math.random() * 0.4 : 0.42 + Math.random() * 0.62 + Math.pow(lum, 1.45) * 0.85;
     bright[i] = dust ? 0.06 + Math.random() * 0.12 : 0.12 + Math.pow(lum, 0.8) * 1.55;
     seed[i] = Math.random();
-    fade[i] = dust ? 0.18 : 0.45 + Math.random() * 0.35 + lum * 0.2;
+    fade[i] = dust ? 0.13 : 0.17 + Math.pow(lum, 0.85) * 0.72 + Math.random() * 0.14;
 
     // dissolve the frame edges so the silhouette never ends on a straight cut
     const edgeFade =
@@ -789,5 +908,6 @@ export function buildCloud(photo: HTMLImageElement, mask: HTMLImageElement, coun
     bright: bright.slice(0, used),
     seed: seed.slice(0, used),
     fade: fade.slice(0, used),
+    cls: cls.slice(0, used),
   };
 }

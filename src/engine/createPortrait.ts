@@ -10,9 +10,11 @@ export type { PortraitEngine };
 export function createPortrait(opts: {
   container: HTMLElement;
   photoUrl: string;
+  photoLightUrl?: string;
   maskUrl: string;
   density?: number;
   reducedMotion?: boolean;
+  theme?: "dark" | "light";
 }): PortraitEngine {
   if (webglAvailable()) {
     try {

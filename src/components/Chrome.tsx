@@ -1,28 +1,27 @@
 import React from "react";
+import { useI18n } from "../i18n";
 
 type Props = {
   text: string;
   className?: string;
-  size?: "sm" | "md" | "lg" | "xl";
+  size?: "sm" | "md" | "lg" | "xl" | "hero";
   as?: "h1" | "h2" | "h3" | "span" | "div";
-  /** animate letters individually */
   perLetter?: boolean;
   glow?: boolean;
 };
 
 const sizeMap = {
-  sm: "text-[clamp(1.55rem,3.1vw,2.5rem)] leading-[0.94]",
-  md: "text-[clamp(2.2rem,5vw,4.2rem)] leading-[0.92]",
-  lg: "text-[clamp(2.8rem,7.4vw,6.6rem)] leading-[0.9]",
-  xl: "text-[clamp(3rem,9.4vw,8.6rem)] leading-[0.88]",
+  sm: "text-[clamp(1.4rem,2.6vw,2rem)] leading-[1]",
+  md: "text-[clamp(1.9rem,4vw,3.1rem)] leading-[1]",
+  lg: "text-[clamp(2.4rem,6vw,4.6rem)] leading-[0.98]",
+  xl: "text-[clamp(2.9rem,7.6vw,6rem)] leading-[0.96]",
+  hero: "text-[clamp(3.1rem,9.2vw,7.6rem)] leading-[0.94]",
 };
 
 /**
- * Metallic, extrusion-lit display type.
- * Every glyph is its own chrome plate, so the reflection breaks letter by
- * letter exactly like a chrome wordmark. The extrusion lives on a wrapper
- * (.chrome-plate) — putting a filter on the gradient element itself makes
- * Chrome drop `background-clip: text`.
+ * Metallic display type. The extrusion lives on the wrapper (.chrome-plate)
+ * because a filter on the gradient element itself makes Chrome drop
+ * `background-clip: text`.
  */
 export default function Chrome({
   text,
@@ -33,6 +32,9 @@ export default function Chrome({
   glow = true,
 }: Props) {
   const Tag = as as any;
+  const { lang } = useI18n();
+  // Bengali needs its conjuncts intact — never split it per glyph.
+  const split = perLetter && lang !== "bn";
   const letters = Array.from(text);
   const small = size === "sm" || size === "md";
 
@@ -41,10 +43,10 @@ export default function Chrome({
       className={`font-display select-none ${sizeMap[size]} ${glow ? "chrome-glow" : ""} ${className}`}
       aria-label={text}
     >
-      {perLetter ? (
+      {split ? (
         letters.map((ch, i) =>
           ch === " " ? (
-            <span key={i} className="inline-block w-[0.26em]" aria-hidden="true" />
+            <span key={i} className="inline-block w-[0.24em]" aria-hidden="true" />
           ) : (
             <span
               key={i}
@@ -53,7 +55,7 @@ export default function Chrome({
               data-text={ch}
               data-letter
             >
-              <span className={`chrome ${small ? "chrome-sm" : ""}`} style={{ animationDelay: `${i * 0.24}s` }}>
+              <span className="chrome" style={{ animationDelay: `${i * 0.3}s` }}>
                 {ch}
               </span>
             </span>

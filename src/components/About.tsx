@@ -1,117 +1,80 @@
 import React from "react";
-import { person } from "../data/content";
+import { useI18n } from "../i18n";
 import { Index } from "./Bits";
 
-const facts = [
-  { k: "University", v: "Eastern University", s: "Bangladesh" },
-  { k: "Degree", v: "B.Sc. CSE", s: "Computer Science & Engineering" },
-  { k: "Standing", v: "9th semester", s: "Enrolled Spring 2024" },
-  { k: "CGPA", v: person.cgpa, s: "Current" },
-];
-
-const interests = [
-  "Full-stack development",
-  "UI/UX design",
-  "Creative technology",
-  "Digital experiences",
-  "Motion & video",
-];
-
 export default function About() {
+  const { t } = useI18n();
+
   return (
-    <section id="about" className="relative py-24 md:py-36">
+    <section id="about" className="relative py-20 md:py-28">
       <div className="shell">
         <div data-reveal>
-          <Index n="02" label="About" />
+          <Index n={t.nav[1].n} label={t.about.index} />
         </div>
 
-        <div className="mt-10 grid gap-14 lg:grid-cols-[0.95fr_1.05fr] lg:gap-20">
-          {/* left */}
-          <div className="lg:sticky lg:top-32 lg:h-fit">
+        <div className="mt-10 grid gap-12 lg:grid-cols-[0.92fr_1.08fr] lg:gap-16">
+          <div className="lg:sticky lg:top-28 lg:h-fit">
             <h2
               data-reveal
-              className="font-display text-[clamp(1.9rem,4.4vw,3.5rem)] leading-[1.02] tracking-[-0.02em] text-bone"
+              className="font-display text-[clamp(1.75rem,3.9vw,3rem)] font-extrabold leading-[1.08] tracking-[-0.035em] text-bone"
             >
-              A designer who codes.
+              {t.about.titleA}
               <br />
-              A developer who{" "}
-              <span className="chrome-plate plate-flat inline-block" data-text="edits">
-                <span className="chrome chrome-soft">edits</span>
+              {t.about.titleB}{" "}
+              <span className="chrome-plate inline-block" data-text={t.about.titleChrome}>
+                <span className="chrome chrome-soft">{t.about.titleChrome}</span>
               </span>
               .
             </h2>
 
-            <p data-reveal className="mt-7 max-w-[42ch] text-[0.95rem] leading-[1.8] text-silver/65">
-              Two threads have run side by side: the engineering of how a thing works, and the
-              craft of how it feels. The first brought me to{" "}
-              <span className="text-bone/90">Computer Science &amp; Engineering</span> at Eastern
-              University. The second started years earlier, in an editing suite.
+            <p data-reveal className="mt-6 max-w-[40ch] text-[0.95rem] leading-[1.85] text-silver/85">
+              {t.about.intro}
             </p>
 
-            <div data-reveal className="mt-9 flex flex-wrap gap-2">
-              {interests.map((i) => (
-                <span key={i} className="chip">
+            <ul data-reveal className="mt-8 flex flex-wrap gap-2">
+              {t.about.interests.map((i) => (
+                <li key={i} className="chip">
                   {i}
-                </span>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
 
-          {/* right */}
-          <div className="flex flex-col gap-5">
-            <div data-reveal className="glass glass-panel rounded-[26px] p-7 md:p-9">
-              <p className="mono-label mb-5">Career summary</p>
-              <div className="space-y-4 text-[0.93rem] leading-[1.8] text-silver/75">
-                <p>
-                  Computer Science &amp; Engineering undergraduate at Eastern University with a
-                  combined skill set in full-stack web development, AI-assisted development, UI/UX
-                  and graphic design, and professional video editing.
-                </p>
-                <p>
-                  Working knowledge of{" "}
-                  <span className="text-bone/90">
-                    HTML, CSS, JavaScript, React.js, Next.js, Node.js and Tailwind CSS
-                  </span>{" "}
-                  — with hands-on experience building web projects through an AI-assisted workflow.
-                </p>
-                <p>
-                  Brings creative problem-solving and a design-led approach to building user-focused
-                  web experiences, and is looking to apply and grow those skills inside a
-                  collaborative, technology-driven team.
-                </p>
-              </div>
-
-              <div className="mt-7 flex items-center gap-3 border-t border-white/8 pt-6">
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inset-0 animate-ping rounded-full bg-crimson/70" />
-                  <span className="relative h-2 w-2 rounded-full bg-crimson" />
-                </span>
-                <p className="font-mono text-[0.58rem] uppercase tracking-[0.2em] text-silver/50">
-                  Open to internships &amp; collaborative builds
-                </p>
+          <div>
+            <div data-reveal className="border-t border-bone/12 pt-7">
+              <p className="mono-label">{t.about.summaryLabel}</p>
+              <div className="mt-4 space-y-4 text-[0.93rem] leading-[1.85] text-silver/85">
+                {t.about.summary.map((p, i) => (
+                  <p key={i}>{p}</p>
+                ))}
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              {facts.map((f, i) => (
+            {/* facts as a definition list — not another row of cards */}
+            <dl className="mt-9 border-t border-bone/12">
+              {t.about.facts.map((f) => (
                 <div
                   key={f.k}
                   data-reveal
-                  className="glass rounded-[20px] p-5"
-                  style={{ transitionDelay: `${i * 40}ms` }}
+                  className="grid grid-cols-[128px_1fr] items-baseline gap-4 border-b border-bone/10 py-4 sm:grid-cols-[168px_1fr]"
                 >
-                  <p className="mono-label">{f.k}</p>
-                  <p className="mt-2.5 font-display text-[0.98rem] leading-tight text-bone/95">{f.v}</p>
-                  <p className="mt-1 text-[0.72rem] leading-snug text-silver/45">{f.s}</p>
+                  <dt className="mono-label">{f.k}</dt>
+                  <dd className="flex flex-wrap items-baseline gap-x-3">
+                    <span className="font-display text-[0.98rem] font-bold text-bone">{f.v}</span>
+                    <span className="text-[0.76rem] text-silver/60">{f.s}</span>
+                  </dd>
                 </div>
               ))}
-            </div>
+            </dl>
 
-            <div data-reveal className="glass rounded-[20px] px-5 py-4">
-              <div className="flex items-center justify-between gap-4">
-                <p className="mono-label">Based in</p>
-                <p className="text-[0.8rem] text-silver/70">{person.location}</p>
-              </div>
+            <div data-reveal className="mt-7 flex flex-wrap items-center gap-3">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inset-0 animate-ping rounded-full bg-crimson/70" />
+                <span className="relative h-2 w-2 rounded-full bg-crimson" />
+              </span>
+              <p className="text-[0.84rem] text-silver">
+                {t.ui.openTo}
+              </p>
             </div>
           </div>
         </div>

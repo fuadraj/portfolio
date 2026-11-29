@@ -2,13 +2,17 @@ import React, { useEffect, useRef, useState } from "react";
 import { createPortrait, type PortraitEngine } from "../engine/createPortrait";
 import { deviceTier, particleBudget, prefersReducedMotion } from "../lib/device";
 import { gsap, ScrollTrigger } from "../lib/motion";
-import { person } from "../data/content";
+import { useI18n } from "../i18n";
+import { useTheme } from "../theme/ThemeProvider";
 import Chrome from "./Chrome";
 import Button, { ArrowIcon, DownIcon } from "./Button";
-import portraitUrl from "../assets/portrait-reveal.jpg";
+import portraitDark from "../assets/portrait-reveal-dark.jpg";
+import portraitLight from "../assets/portrait-reveal-light.jpg";
 import maskUrl from "../assets/portrait-mask.png";
 
 export default function Hero({ ready }: { ready: boolean }) {
+  const { t } = useI18n();
+  const { theme } = useTheme();
   const stage = useRef<HTMLDivElement>(null);
   const section = useRef<HTMLElement>(null);
   const engine = useRef<PortraitEngine | null>(null);
@@ -27,11 +31,13 @@ export default function Hero({ ready }: { ready: boolean }) {
     let engine_: PortraitEngine;
     try {
       engine_ = createPortrait({
-      container: host,
-      photoUrl: portraitUrl,
-      maskUrl,
+        container: host,
+        photoUrl: portraitDark,
+        photoLightUrl: portraitLight,
+        maskUrl,
         density: particleBudget(deviceTier()),
         reducedMotion: prefersReducedMotion(),
+        theme: document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark",
       });
     } catch (err) {
       console.warn("[hero] portrait engine failed", err);
@@ -57,6 +63,7 @@ export default function Hero({ ready }: { ready: boolean }) {
         if (disposed) return;
         loaded.current = true;
         applyAnchor();
+        engine_.setTheme(document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark");
         if (readyRef.current) engine_.assemble(0);
         else engine_.assemble(700);
       })
@@ -75,7 +82,10 @@ export default function Hero({ ready }: { ready: boolean }) {
     if (ready && loaded.current) engine.current?.assemble(60);
   }, [ready]);
 
-  // — scroll: the cloud reorganises and the stage drifts away ———————
+  useEffect(() => {
+    engine.current?.setTheme(theme);
+  }, [theme]);
+
   useEffect(() => {
     const el = section.current;
     if (!el) return;
@@ -92,8 +102,8 @@ export default function Hero({ ready }: { ready: boolean }) {
     });
 
     const drift = gsap.to("[data-hero-drift]", {
-      yPercent: -14,
-      scale: 0.94,
+      yPercent: -12,
+      scale: 0.95,
       opacity: 0,
       ease: "none",
       scrollTrigger: { trigger: el, start: "top top", end: "bottom top", scrub: 0.5 },
@@ -106,7 +116,6 @@ export default function Hero({ ready }: { ready: boolean }) {
     };
   }, []);
 
-  // — entrance ————————————————————————————————————————————
   useEffect(() => {
     if (!ready) return;
     const reduce = prefersReducedMotion();
@@ -117,8 +126,8 @@ export default function Hero({ ready }: { ready: boolean }) {
     }
     gsap.fromTo(
       items,
-      { y: 34, opacity: 0 },
-      { y: 0, opacity: 1, duration: 1.05, stagger: 0.075, ease: "power3.out", delay: 0.12 }
+      { y: 30, opacity: 0 },
+      { y: 0, opacity: 1, duration: 1, stagger: 0.07, ease: "power3.out", delay: 0.1 }
     );
   }, [ready]);
 
@@ -128,25 +137,11 @@ export default function Hero({ ready }: { ready: boolean }) {
       id="home"
       className="relative min-h-[100svh] w-full overflow-hidden pb-20 pt-0 lg:pb-0"
     >
-      {/* particle stage */}
       <div
         ref={stage}
         data-hero-drift
-        className="stage absolute inset-x-0 top-0 z-[1] h-[58svh] w-full lg:inset-0 lg:h-auto"
+        className="stage absolute inset-x-0 top-0 z-[1] h-[56svh] w-full lg:inset-0 lg:h-auto"
         aria-hidden="true"
-      />
-
-      <div
-        className="pointer-events-none absolute z-[1] hidden lg:block"
-        style={{
-          left: "44%",
-          top: "8%",
-          width: "48%",
-          height: "86%",
-          background:
-            "radial-gradient(46% 40% at 52% 34%, rgba(139,0,21,0.22), transparent 72%), radial-gradient(60% 55% at 50% 62%, rgba(87,0,13,0.26), transparent 74%)",
-          filter: "blur(28px)",
-        }}
       />
 
       {/* readability scrim — keeps type crisp over the particles */}
@@ -154,150 +149,137 @@ export default function Hero({ ready }: { ready: boolean }) {
         className="pointer-events-none absolute inset-0 z-[2] hidden lg:block"
         style={{
           background:
-            "radial-gradient(92% 84% at 4% 84%, rgba(5,5,5,0.96) 0%, rgba(5,5,5,0.80) 36%, rgba(5,5,5,0.34) 62%, transparent 84%)",
+            "radial-gradient(90% 82% at 4% 82%, rgb(var(--ink-rgb) / 0.96) 0%, rgb(var(--ink-rgb) / 0.82) 34%, rgb(var(--ink-rgb) / 0.3) 60%, transparent 82%)",
         }}
       />
       <div
-        className="pointer-events-none absolute inset-x-0 top-[42svh] z-[2] h-[30svh] lg:hidden"
-        style={{ background: "linear-gradient(180deg, transparent, #050505 78%)" }}
+        className="pointer-events-none absolute inset-x-0 top-[40svh] z-[2] h-[28svh] lg:hidden"
+        style={{
+          background: "linear-gradient(180deg, transparent, rgb(var(--ink-rgb)) 76%)",
+        }}
       />
 
       {failed && (
-        <div className="absolute inset-x-0 top-[26svh] z-[3] flex justify-center">
-          <p className="font-mono text-[0.6rem] uppercase tracking-[0.24em] text-silver/40">
-            Portrait unavailable
-          </p>
+        <div className="absolute inset-x-0 top-[24svh] z-[3] flex justify-center">
+          <p className="stage-hint">—</p>
         </div>
       )}
 
-      {/* content */}
-      <div className="relative z-10 flex min-h-[100svh] flex-col justify-end pt-[52svh] lg:justify-center lg:pb-20 lg:pt-28">
+      <div className="relative z-10 flex min-h-[100svh] flex-col justify-end pt-[50svh] lg:justify-center lg:pb-16 lg:pt-28">
         <div className="shell">
           <div className="flex items-end justify-between gap-8">
-            <div className="max-w-[820px]">
-              <div data-hero-item className="mb-6 flex items-center gap-3 opacity-0 lg:mb-8">
-                <span className="h-px w-9 bg-crimson/80" />
-                <span className="font-mono text-[0.6rem] uppercase tracking-[0.3em] text-silver/55">
-                  Portfolio — 2026
+            <div className="max-w-[760px]">
+              <div data-hero-item className="mb-6 flex items-center gap-3 opacity-0 lg:mb-7">
+                <span className="h-px w-8 bg-crimson/80" />
+                <span className="text-[0.84rem] text-silver">
+                  {t.ui.portfolio}
                 </span>
-                <span className="hidden font-mono text-[0.6rem] uppercase tracking-[0.3em] text-silver/30 sm:inline">
-                  / {person.location.split(",")[1]?.trim() ?? "Dhaka"}
+                <span className="hidden text-[0.84rem] text-silver/70 sm:inline">
+                  / {t.person.city}
                 </span>
               </div>
 
-              <div data-hero-item className="opacity-0">
-                <Chrome text="FUAD" size="xl" as="h1" className="block" />
-                <div className="-mt-[0.06em] flex items-end gap-[0.16em]">
-                  <Chrome text="RAJ" size="xl" as="span" className="block" />
-                  <span className="mb-[0.5em] hidden h-[0.14em] w-[clamp(2rem,6vw,5rem)] bg-gradient-to-r from-crimson to-transparent md:block" />
+              <div data-hero-item className="brand-face opacity-0">
+                <Chrome text={t.person.name.split(" ")[0]} size="hero" as="h1" className="block" />
+                <div className="-mt-[0.04em] flex items-end gap-[0.14em]">
+                  <Chrome
+                    text={t.person.name.split(" ").slice(1).join(" ") || "RJ"}
+                    size="hero"
+                    as="span"
+                    className="block"
+                  />
+                  <span className="mb-[0.55em] hidden h-[0.1em] w-[clamp(2rem,5vw,4rem)] bg-gradient-to-r from-crimson to-transparent md:block" />
                 </div>
-                <span className="sr-only">Fuad Raj</span>
               </div>
 
               <div data-hero-item className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 opacity-0 md:mt-6">
-                <span className="font-display text-[clamp(0.82rem,2.2vw,1.35rem)] tracking-[0.02em] text-bone/90">
-                  Developer<span className="mx-2 text-crimson">·</span>Designer
-                  <span className="mx-2 text-crimson">·</span>Creator
+                <span className="font-display text-[clamp(0.85rem,2vw,1.25rem)] font-bold tracking-tight text-bone">
+                  {t.hero.role
+                    .split(".")
+                    .map((p) => p.trim())
+                    .filter(Boolean)
+                    .map((part, i, arr) => (
+                      <span key={i}>
+                        {part}
+                        {i < arr.length - 1 && <span className="mx-[0.45em] text-crimson">·</span>}
+                      </span>
+                    ))}
                 </span>
               </div>
 
               <p
                 data-hero-item
-                className="mt-5 max-w-[46ch] text-[0.92rem] leading-[1.75] text-silver/70 opacity-0 md:mt-7 md:text-[1rem]"
+                className="mt-5 max-w-[52ch] text-[0.93rem] leading-[1.8] text-silver/85 opacity-0 md:mt-6 md:text-[0.98rem]"
               >
-                A full-stack developer, UI/UX designer and creative technologist based in Dhaka. I
-                study Computer Science &amp; Engineering at Eastern University in Bangladesh, and
-                bring two years of part-time video editing experience to the work I build.
+                {t.hero.intro}
               </p>
 
-              <div data-hero-item className="mt-8 flex flex-wrap items-center gap-3 opacity-0 md:mt-10">
+              <div data-hero-item className="mt-8 flex flex-wrap items-center gap-3 opacity-0 md:mt-9">
                 <Button
                   variant="primary"
                   onClick={() => document.getElementById("projects")?.scrollIntoView({ behavior: "smooth" })}
                   icon={<ArrowIcon />}
                 >
-                  Explore my work
+                  {t.ui.exploreWork}
                 </Button>
                 <Button
                   onClick={() => document.getElementById("contact")?.scrollIntoView({ behavior: "smooth" })}
                   icon={<DownIcon />}
                 >
-                  Let's connect
+                  {t.ui.letsConnect}
                 </Button>
               </div>
             </div>
 
-            {/* right meta column */}
-            <div
-              data-hero-item
-              className="hidden w-[190px] shrink-0 flex-col items-end gap-4 opacity-0 xl:flex"
-            >
-              <div className="glass glass-panel w-full rounded-2xl p-4">
-                <p className="mono-label mb-2">Based in</p>
-                <p className="text-[0.8rem] leading-relaxed text-bone/85">Mirpur 13<br />Dhaka, Bangladesh</p>
+            <div data-hero-item className="hidden w-[186px] shrink-0 flex-col gap-3 opacity-0 xl:flex">
+              <div className="glass glass-panel rounded-2xl p-4">
+                <p className="mono-label mb-1.5">{t.ui.basedIn}</p>
+                <p className="text-[0.8rem] leading-relaxed text-bone/95">{t.person.location}</p>
               </div>
-              <div className="glass glass-panel w-full rounded-2xl p-4">
-                <p className="mono-label mb-2">Currently</p>
-                <p className="text-[0.8rem] leading-relaxed text-bone/85">
-                  9th semester · B.Sc. CSE
+              <div className="glass glass-panel rounded-2xl p-4">
+                <p className="mono-label mb-1.5">{t.ui.currently}</p>
+                <p className="text-[0.8rem] leading-relaxed text-bone/95">
+                  {t.person.degree}
                   <br />
-                  <span className="text-crimson">CGPA {person.cgpa}</span>
+                  <span className="text-crimson">{t.person.university}</span>
                 </p>
               </div>
             </div>
           </div>
 
-          {/* bottom bar */}
           <div
             data-hero-item
-            className="mt-12 flex items-center justify-between gap-6 border-t border-white/8 pt-5 opacity-0 md:mt-16"
+            className="mt-10 flex items-center justify-between gap-6 border-t border-bone/10 pt-5 opacity-0 md:mt-14"
           >
             <div className="flex items-center gap-5">
-              <a
-                href={person.github}
-                target="_blank"
-                rel="noreferrer"
-                className="font-mono text-[0.6rem] uppercase tracking-[0.22em] text-silver/45 transition-colors hover:text-bone"
-              >
-                GitHub
-              </a>
-              <a
-                href={person.linkedin}
-                target="_blank"
-                rel="noreferrer"
-                className="font-mono text-[0.6rem] uppercase tracking-[0.22em] text-silver/45 transition-colors hover:text-bone"
-              >
-                LinkedIn
-              </a>
-              <a
-                href={`mailto:${person.email}`}
-                className="hidden font-mono text-[0.6rem] uppercase tracking-[0.22em] text-silver/45 transition-colors hover:text-bone sm:block"
-              >
-                Email
-              </a>
+              {[
+                { href: t.person.github, label: "GitHub" },
+                { href: t.person.linkedin, label: "LinkedIn" },
+                { href: `mailto:${t.person.email}`, label: "Email" },
+              ].map((s) => (
+                <a
+                  key={s.label}
+                  href={s.href}
+                  target={s.href.startsWith("http") ? "_blank" : undefined}
+                  rel="noreferrer"
+                  className="text-[0.84rem] text-silver transition-colors hover:text-bone"
+                >
+                  {s.label}
+                </a>
+              ))}
             </div>
 
-            <div className="flex items-center gap-3">
-              <span
-                className={`stage-hint text-right ${hintGone ? "opacity-0" : "opacity-100"}`}
-                aria-hidden="true"
-              >
-                <span className="hidden lg:inline">Move across the portrait to reveal</span>
-                <span className="lg:hidden">Drag across the portrait</span>
-              </span>
-              <span className="relative flex h-1.5 w-1.5">
-                <span className="absolute inset-0 animate-ping rounded-full bg-crimson/70" />
-                <span className="relative h-1.5 w-1.5 rounded-full bg-crimson" />
-              </span>
-            </div>
+            <span className={`stage-hint text-right ${hintGone ? "opacity-0" : "opacity-100"}`} aria-hidden="true">
+              <span className="hidden lg:inline">{t.ui.revealHint}</span>
+              <span className="lg:hidden">{t.ui.revealHintTouch}</span>
+            </span>
           </div>
         </div>
       </div>
 
-      {/* scroll cue */}
-      <div className="pointer-events-none absolute bottom-6 left-1/2 z-10 hidden -translate-x-1/2 flex-col items-center gap-2 lg:flex">
-        <span className="font-mono text-[0.52rem] uppercase tracking-[0.34em] text-silver/30">Scroll</span>
-        <span className="relative h-10 w-px overflow-hidden bg-white/12">
+      <div className="pointer-events-none absolute bottom-5 left-1/2 z-10 hidden -translate-x-1/2 flex-col items-center gap-2 lg:flex">
+        <span className="text-[0.8rem] text-silver/70">{t.ui.scroll}</span>
+        <span className="relative h-9 w-px overflow-hidden bg-bone/15">
           <span className="scroll-cue absolute inset-x-0 top-0 h-4 bg-gradient-to-b from-crimson to-transparent" />
         </span>
       </div>
