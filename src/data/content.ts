@@ -83,10 +83,18 @@ export const projects = [
     tech: ["UI/UX Design", "Figma", "Video Production", "Web Prototype"],
     kind: "Hackathon",
     image: "agrishift",
-    linksLabel: "Watch the pitch",
+    linksLabel: "Watch & explore",
     links: [
       {
-        label: "240-second glory video",
+        label: "Live site",
+        url: "https://frontend-omega-seven-65.vercel.app",
+      },
+      {
+        label: "Team repo",
+        url: "https://github.com/boranno/agrishift-farm-time-machine",
+      },
+      {
+        label: "240-second video",
         url: "https://www.youtube.com/watch?v=O5boJxUTf88",
       },
       {
